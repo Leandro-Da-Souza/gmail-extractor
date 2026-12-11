@@ -19,6 +19,34 @@ struct Thread {
     messages: Vec<Message>,
 }
 
+fn extract_message(message: &Message, index: usize) -> String {
+    let list = [
+        ("From", &message.sender),
+        ("To", &message.recipient),
+        ("Date", &message.timestamp),
+    ];
+
+    let mut s = format!("## Message: {}.", index + 1);
+    s.push_str("\n\n");
+
+    for (label, value) in list {
+        if !value.is_empty() {
+            s.push_str(&format!("**{}:** {}\n", label, value));
+        }
+    }
+
+    if !message.content.is_empty() {
+        s.push('\n');
+        s.push_str(&message.content);
+    }
+
+    s.push_str("\n\n");
+    s.push_str("---");
+    s.push_str("\n\n");
+
+    s
+}
+
 fn main() {
     let email = Thread {
         subject: String::from("Fired"),
@@ -41,5 +69,7 @@ fn main() {
         attachments: vec![],
     };
 
-    println!("Email: {:#?}", email);
+    let message: String = extract_message(&email.messages[0], 0);
+
+    println!("{}", message);
 }
