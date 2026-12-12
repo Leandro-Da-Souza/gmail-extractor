@@ -53,17 +53,22 @@ fn extract_message(message: &Message, index: usize) -> String {
 }
 
 fn thread_to_markdown(thread: &Thread) -> Result<String, MailError> {
-    if thread.subject.is_empty() || thread.messages.is_empty() {
-        return Err(MailError::ThreadError(
-            "No thread or messages found".to_string(),
-        ));
+    if thread.messages.is_empty() {
+        return Err(MailError::ThreadError("No Messages found".to_string()));
     }
+
+    let subject = if thread.subject.is_empty() {
+        "(no subject)"
+    } else {
+        thread.subject.as_str()
+    };
 
     // Heading
     let mut s = String::from("# Mail Thread");
+
     s.push_str("\n\n");
 
-    s.push_str(&format!("**Subject:** {}", thread.subject));
+    s.push_str(&format!("**Subject:** {}", subject));
     s.push('\n');
 
     s.push_str(&format!("**Messages:** {}", thread.messages.len()));
