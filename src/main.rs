@@ -1,4 +1,9 @@
 #[derive(Debug)]
+enum MailError {
+    ThreadError(String),
+}
+
+#[derive(Debug)]
 struct Message {
     sender: String,
     timestamp: String,
@@ -47,6 +52,31 @@ fn extract_message(message: &Message, index: usize) -> String {
     s
 }
 
+fn thread_to_markdown(thread: &Thread) -> Result<String, MailError> {
+    if thread.subject.is_empty() || thread.messages.is_empty() {
+        return Err(MailError::ThreadError(
+            "No thread or messages found".to_string(),
+        ));
+    }
+
+    // Heading
+    let mut s = String::from("# Mail Thread");
+    s.push_str("\n\n");
+
+    s.push_str(&format!("**Subject:** {}", thread.subject));
+    s.push('\n');
+
+    s.push_str(&format!("**Messages:** {}", thread.messages.len()));
+    s.push_str("\n\n");
+
+    // Messages
+    for (index, message) in thread.messages.iter().enumerate() {
+        s.push_str(&extract_message(message, index));
+    }
+
+    Ok(s)
+}
+
 fn main() {
     let email = Thread {
         subject: String::from("Fired"),
@@ -69,7 +99,12 @@ fn main() {
         attachments: vec![],
     };
 
-    let message: String = extract_message(&email.messages[0], 0);
-
-    println!("{}", message);
+    match thread_to_markdown(&email) {
+        Ok(markdown) => {
+            println!("{markdown}");
+        }
+        Err(error) => {
+            eprintln!("Could not convert thread: {error:?}");
+        }
+    }
 }
