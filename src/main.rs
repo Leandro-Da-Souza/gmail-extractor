@@ -1,6 +1,16 @@
+use std::fmt;
+
 #[derive(Debug)]
 enum MailError {
     ThreadError(String),
+}
+
+impl fmt::Display for MailError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            MailError::ThreadError(error) => write!(f, "{error}"),
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -86,20 +96,20 @@ fn main() {
     let email = Thread {
         subject: String::from("Fired"),
         messages: vec![
-            Message {
-                sender: String::from("Corporate@gmail.com"),
-                timestamp: String::from("Friday eventing"),
-                recipient: String::from("Office.monkey@gmail.com"),
-                content: String::from(
-                    "We am sorry to say, but we have to let you go monkey, your performance is bad",
-                ),
-            },
-            Message {
-                sender: String::from("Office.monkey@gmaail.com"),
-                timestamp: String::from("Monday morning"),
-                recipient: String::from("Corporate@gmail.com"),
-                content: String::from("OH OH OH AH AH AH"),
-            },
+            // Message {
+            //     sender: String::from("Corporate@gmail.com"),
+            //     timestamp: String::from("Friday eventing"),
+            //     recipient: String::from("Office.monkey@gmail.com"),
+            //     content: String::from(
+            //         "We am sorry to say, but we have to let you go monkey, your performance is bad",
+            //     ),
+            // },
+            // Message {
+            //     sender: String::from("Office.monkey@gmaail.com"),
+            //     timestamp: String::from("Monday morning"),
+            //     recipient: String::from("Corporate@gmail.com"),
+            //     content: String::from("OH OH OH AH AH AH"),
+            // },
         ],
         attachments: vec![],
     };
@@ -109,7 +119,7 @@ fn main() {
             println!("{markdown}");
         }
         Err(error) => {
-            eprintln!("Could not convert thread: {error:?}");
+            eprintln!("Could not convert thread: {error}");
         }
     }
 }
