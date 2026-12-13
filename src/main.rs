@@ -1,3 +1,4 @@
+use scraper::{Html, Selector};
 use std::fmt;
 use std::fs::read_to_string;
 
@@ -153,10 +154,14 @@ fn clean_thread(thread: &mut Thread, phrases: &[&str]) {
 }
 
 fn parse_file(path: &str) -> Result<usize, MailError> {
-    let contents =
-        read_to_string(path).map_err(|x| MailError::FileError(format!("FileError: {}", x)))?;
+    let contents = read_to_string(path)
+        .map_err(|x| MailError::FileError(format!("Could not read file: {}", x)))?;
 
-    Ok(contents.len())
+    let html = Html::parse_document(&contents);
+    let selector = Selector::parse("table.message").expect("Invalid selector for message tables.");
+    let result = html.select(&selector);
+
+    Ok(result.count())
 }
 
 fn main() {
