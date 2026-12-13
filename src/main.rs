@@ -1,5 +1,15 @@
 use std::fmt;
 
+const BOILERPLATE: &[&str] = &[
+    "sent from my iphone",
+    "sent from my android",
+    "sent from outlook",
+    "get outlook for",
+    "this email and any attachments are confidential",
+    "please consider the environment before printing",
+    "skickat från min iphone",
+];
+
 #[derive(Debug)]
 enum MailError {
     ThreadError(String),
@@ -92,27 +102,76 @@ fn thread_to_markdown(thread: &Thread) -> Result<String, MailError> {
     Ok(s)
 }
 
+fn remove_boilerplate(content: &str, phrases: &[&str]) -> String {
+    let mut kept = Vec::new();
+
+    // if one of the pharses appears in the current line, we do not want that line nosireebob
+    for line in content.lines() {
+        let mut found = false;
+        let lower = line.to_lowercase();
+        for p in phrases.iter() {
+            if lower.contains(&p.to_lowercase()) {
+                found = true;
+                break;
+            }
+        }
+        if !found {
+            kept.push(line);
+        }
+    }
+    kept.join("\n")
+}
+
+fn remove_quotes(content: &str) -> String {
+    let mut kept = Vec::new();
+
+    for line in content.lines() {
+        let lower = line.trim().to_lowercase();
+        let is_quote = lower.starts_with('>');
+        let is_reply_header = lower.starts_with("on ") && lower.ends_with("wrote:");
+
+        if !(is_quote || is_reply_header) {
+            kept.push(line)
+        }
+    }
+
+    kept.join("\n")
+}
+
+fn clean_content(content: &str, phrases: &[&str]) -> String {
+    let sin_boilerplate = remove_boilerplate(content, phrases);
+    remove_quotes(&sin_boilerplate)
+}
+
+fn clean_thread(thread: &mut Thread, phrases: &[&str]) {
+    for message in thread.messages.iter_mut() {
+        message.content = clean_content(&message.content, phrases);
+    }
+}
+
 fn main() {
-    let email = Thread {
+    let mut email = Thread {
         subject: String::from("Fired"),
         messages: vec![
-            // Message {
-            //     sender: String::from("Corporate@gmail.com"),
-            //     timestamp: String::from("Friday eventing"),
-            //     recipient: String::from("Office.monkey@gmail.com"),
-            //     content: String::from(
-            //         "We am sorry to say, but we have to let you go monkey, your performance is bad",
-            //     ),
-            // },
-            // Message {
-            //     sender: String::from("Office.monkey@gmaail.com"),
-            //     timestamp: String::from("Monday morning"),
-            //     recipient: String::from("Corporate@gmail.com"),
-            //     content: String::from("OH OH OH AH AH AH"),
-            // },
+            Message {
+                sender: String::from("Corporate@gmail.com"),
+                timestamp: String::from("Friday eventing"),
+                recipient: String::from("Office.monkey@gmail.com"),
+                content: String::from(
+                    "We am sorry to say, but we have to let you go monkey, your performance is bad \n> 'FIRE THAT MONKEY' - CEO \n> 'On it, chief!' - HR",
+                ),
+            },
+            Message {
+                sender: String::from("Office.monkey@gmaail.com"),
+                timestamp: String::from("Monday morning"),
+                recipient: String::from("Corporate@gmail.com"),
+                content: String::from("OH OH AH AH\n- Sent from my iPhone"),
+            },
         ],
         attachments: vec![],
     };
+
+    clean_thread(&mut email, BOILERPLATE);
 
     match thread_to_markdown(&email) {
         Ok(markdown) => {
