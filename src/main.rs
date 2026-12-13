@@ -1,4 +1,5 @@
 use std::fmt;
+use std::fs::read_to_string;
 
 const BOILERPLATE: &[&str] = &[
     "sent from my iphone",
@@ -13,12 +14,14 @@ const BOILERPLATE: &[&str] = &[
 #[derive(Debug)]
 enum MailError {
     ThreadError(String),
+    FileError(String),
 }
 
 impl fmt::Display for MailError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             MailError::ThreadError(error) => write!(f, "{error}"),
+            MailError::FileError(error) => write!(f, "{error}"),
         }
     }
 }
@@ -149,6 +152,13 @@ fn clean_thread(thread: &mut Thread, phrases: &[&str]) {
     }
 }
 
+fn parse_file(path: &str) -> Result<usize, MailError> {
+    let contents =
+        read_to_string(path).map_err(|x| MailError::FileError(format!("FileError: {}", x)))?;
+
+    Ok(contents.len())
+}
+
 fn main() {
     let mut email = Thread {
         subject: String::from("Fired"),
@@ -170,6 +180,26 @@ fn main() {
         ],
         attachments: vec![],
     };
+
+    let path = "samples/example.html";
+
+    // match read_to_string(path) {
+    //     Ok(contents) => {
+    //         println!("{}", contents.len());
+    //     }
+    //     Err(error) => {
+    //         eprintln!("Could not read file: {error}");
+    //     }
+    // }
+
+    match parse_file(path) {
+        Ok(t) => {
+            println!("{t}");
+        }
+        Err(e) => {
+            eprintln!("{e}");
+        }
+    }
 
     clean_thread(&mut email, BOILERPLATE);
 
