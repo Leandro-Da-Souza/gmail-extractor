@@ -153,15 +153,31 @@ fn clean_thread(thread: &mut Thread, phrases: &[&str]) {
     }
 }
 
-fn parse_file(path: &str) -> Result<usize, MailError> {
+fn parse_file(path: &str) -> Result<(usize, String), MailError> {
     let contents = read_to_string(path)
         .map_err(|x| MailError::FileError(format!("Could not read file: {}", x)))?;
 
     let html = Html::parse_document(&contents);
-    let selector = Selector::parse("table.message").expect("Invalid selector for message tables.");
-    let result = html.select(&selector);
 
-    Ok(result.count())
+    let title_selector = Selector::parse("title").expect("Invalid selector for title.");
+    let title = html.select(&title_selector).next();
+
+    let subject_raw = if let Some(el) = title {
+        el.text().collect::<String>()
+    } else {
+        "(no subject)".to_string()
+    };
+
+    let subject = subject_raw
+        .strip_prefix("Gmail - ")
+        .unwrap_or(&subject_raw)
+        .to_string();
+
+    let message_selector =
+        Selector::parse("table.message").expect("Invalid selector for message tables.");
+    let messages = html.select(&message_selector);
+
+    Ok((messages.count(), subject))
 }
 
 fn main() {
@@ -198,8 +214,9 @@ fn main() {
     // }
 
     match parse_file(path) {
-        Ok(t) => {
-            println!("{t}");
+        Ok((count, subject)) => {
+            println!("{count}");
+            println!("{subject}");
         }
         Err(e) => {
             eprintln!("{e}");
