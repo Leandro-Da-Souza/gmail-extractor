@@ -1,4 +1,4 @@
-use scraper::{Html, Selector};
+use scraper::{ElementRef, Html, Selector};
 use std::fmt;
 use std::fs::read_to_string;
 
@@ -21,8 +21,8 @@ enum MailError {
 impl fmt::Display for MailError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            MailError::ThreadError(error) => write!(f, "{error}"),
-            MailError::FileError(error) => write!(f, "{error}"),
+            MailError::ThreadError(error) => write!(f, "ThreadError: {error}"),
+            MailError::FileError(error) => write!(f, "FileError: {error}"),
         }
     }
 }
@@ -48,7 +48,7 @@ struct Thread {
     messages: Vec<Message>,
 }
 
-fn extract_message(message: &Message, index: usize) -> String {
+fn format_message(message: &Message, index: usize) -> String {
     let list = [
         ("From", &message.sender),
         ("To", &message.recipient),
@@ -100,7 +100,7 @@ fn thread_to_markdown(thread: &Thread) -> Result<String, MailError> {
 
     // Messages
     for (index, message) in thread.messages.iter().enumerate() {
-        s.push_str(&extract_message(message, index));
+        s.push_str(&format_message(message, index));
     }
 
     Ok(s)
@@ -153,31 +153,62 @@ fn clean_thread(thread: &mut Thread, phrases: &[&str]) {
     }
 }
 
-fn parse_file(path: &str) -> Result<(usize, String), MailError> {
+fn parse_file(path: &str) -> Result<Thread, MailError> {
     let contents = read_to_string(path)
         .map_err(|x| MailError::FileError(format!("Could not read file: {}", x)))?;
 
     let html = Html::parse_document(&contents);
 
-    let title_selector = Selector::parse("title").expect("Invalid selector for title.");
-    let title = html.select(&title_selector).next();
-
-    let subject_raw = if let Some(el) = title {
-        el.text().collect::<String>()
-    } else {
-        "(no subject)".to_string()
-    };
-
-    let subject = subject_raw
+    let subject = first_text(html.root_element(), "title");
+    let subject = subject
         .strip_prefix("Gmail - ")
-        .unwrap_or(&subject_raw)
+        .unwrap_or(&subject)
         .to_string();
 
     let message_selector =
         Selector::parse("table.message").expect("Invalid selector for message tables.");
-    let messages = html.select(&message_selector);
+    let messages_table = html.select(&message_selector);
+    let mut messages = Vec::new();
 
-    Ok((messages.count(), subject))
+    for message in messages_table {
+        messages.push(parse_message(message));
+    }
+
+    Ok(Thread {
+        subject,
+        attachments: Vec::new(),
+        messages,
+    })
+}
+
+fn first_text(element: ElementRef<'_>, css: &str) -> String {
+    let selector =
+        Selector::parse(css).unwrap_or_else(|e| panic!("Invalid CSS selector {css}: {e:?}"));
+    let first = element.select(&selector).next();
+
+    if let Some(el) = first {
+        el.text().collect::<String>()
+    } else {
+        String::new()
+    }
+}
+
+fn all_text(element: ElementRef<'_>, css: &str) -> Vec<String> {
+    let selector =
+        Selector::parse(css).unwrap_or_else(|e| panic!("Invalid CSS selector {css}: {e:?}"));
+    element
+        .select(&selector)
+        .map(|el| el.text().collect::<String>())
+        .collect()
+}
+
+fn parse_message(table: ElementRef<'_>) -> Message {
+    Message {
+        sender: first_text(table, "td"),
+        timestamp: first_text(table, "td[align=right]"),
+        recipient: all_text(table, ".recipient div:not(.replyto)").join("; "),
+        content: String::new(),
+    }
 }
 
 fn main() {
@@ -204,19 +235,9 @@ fn main() {
 
     let path = "samples/example.html";
 
-    // match read_to_string(path) {
-    //     Ok(contents) => {
-    //         println!("{}", contents.len());
-    //     }
-    //     Err(error) => {
-    //         eprintln!("Could not read file: {error}");
-    //     }
-    // }
-
     match parse_file(path) {
-        Ok((count, subject)) => {
-            println!("{count}");
-            println!("{subject}");
+        Ok(thread) => {
+            println!("{:#?}", thread);
         }
         Err(e) => {
             eprintln!("{e}");
