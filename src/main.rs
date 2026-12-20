@@ -10,7 +10,7 @@ const BOILERPLATE: &[&str] = &[
     "this email and any attachments are confidential",
     "please consider the environment before printing",
     "[quoted text hidden]",
-    "looks like you are reciving this email because",
+    "you are reciving this email because",
     "unsubscribe",
     "sign in to github",
     "notification settings",
@@ -55,16 +55,16 @@ struct Thread {
 }
 
 fn format_message(message: &Message, index: usize) -> String {
-    let list = [
+    let fields = [
         ("From", &message.sender),
         ("To", &message.recipient),
         ("Date", &message.timestamp),
     ];
 
-    let mut s = format!("## Message {}.", index + 1);
+    let mut s = format!("## Message {}", index + 1);
     s.push_str("\n\n");
 
-    for (label, value) in list {
+    for (label, value) in fields {
         if !value.is_empty() {
             s.push_str(&format!("**{}:** {}\n", label, value));
         }
@@ -114,21 +114,20 @@ fn thread_to_markdown(thread: &Thread) -> Result<String, MailError> {
 
 fn remove_boilerplate(content: &str, phrases: &[&str]) -> String {
     let mut kept = Vec::new();
+    let lower_phrases: Vec<String> = phrases.iter().map(|p| p.to_lowercase()).collect();
 
-    // if one of the pharses appears in the current line, we do not want that line nosireebob
+    // if one of the phrases appears in the current line, we do not want that line nosireebob
     for line in content.lines() {
-        let mut found = false;
-        let lower = line.to_lowercase();
-        for p in phrases.iter() {
-            if lower.contains(&p.to_lowercase()) {
-                found = true;
-                break;
-            }
-        }
+        let lower_line = line.to_lowercase();
+        let found = lower_phrases
+            .iter()
+            .any(|p| lower_line.contains(p.as_str()));
+
         if !found {
             kept.push(line);
         }
     }
+
     kept.join("\n")
 }
 
@@ -189,15 +188,15 @@ fn parse_file(path: &str) -> Result<Thread, MailError> {
 
     let message_selector =
         Selector::parse("table.message").expect("Invalid selector for message tables.");
-    let messages_table = html.select(&message_selector);
+    let message_tables = html.select(&message_selector);
     let mut messages = Vec::new();
 
-    for message in messages_table {
+    for message in message_tables {
         messages.push(parse_message(message));
     }
 
     if messages.is_empty() {
-        return Err(MailError::FileError(
+        return Err(MailError::ThreadError(
             "No messages found, is this a Gmail print view?".to_string(),
         ));
     }
