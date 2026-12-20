@@ -9,7 +9,13 @@ const BOILERPLATE: &[&str] = &[
     "get outlook for",
     "this email and any attachments are confidential",
     "please consider the environment before printing",
+    "[quoted text hidden]",
+    "looks like you are reciving this email because",
+    "unsubscribe",
+    "sign in to github",
+    "notification settings",
     "skickat från min iphone",
+    "[citerad text är dold]",
 ];
 
 #[derive(Debug)]
@@ -55,7 +61,7 @@ fn format_message(message: &Message, index: usize) -> String {
         ("Date", &message.timestamp),
     ];
 
-    let mut s = format!("## Message: {}.", index + 1);
+    let mut s = format!("## Message {}.", index + 1);
     s.push_str("\n\n");
 
     for (label, value) in list {
@@ -142,9 +148,25 @@ fn remove_quotes(content: &str) -> String {
     kept.join("\n")
 }
 
+fn remove_noise_lines(content: &str) -> String {
+    let mut kept = Vec::new();
+
+    for line in content.lines() {
+        let is_empty = line.trim().is_empty();
+        let has_text = line.chars().any(|c| c.is_alphanumeric());
+
+        if is_empty || has_text {
+            kept.push(line)
+        }
+    }
+
+    kept.join("\n")
+}
+
 fn clean_content(content: &str, phrases: &[&str]) -> String {
     let sin_boilerplate = remove_boilerplate(content, phrases);
-    remove_quotes(&sin_boilerplate)
+    let sin_quotes = remove_quotes(&sin_boilerplate);
+    remove_noise_lines(&sin_quotes)
 }
 
 fn clean_thread(thread: &mut Thread, phrases: &[&str]) {
@@ -172,6 +194,12 @@ fn parse_file(path: &str) -> Result<Thread, MailError> {
 
     for message in messages_table {
         messages.push(parse_message(message));
+    }
+
+    if messages.is_empty() {
+        return Err(MailError::FileError(
+            "No messages found, is this a Gmail print view?".to_string(),
+        ));
     }
 
     Ok(Thread {
@@ -202,56 +230,51 @@ fn all_text(element: ElementRef<'_>, css: &str) -> Vec<String> {
         .collect()
 }
 
+fn body_text(element: ElementRef<'_>) -> String {
+    // first table in table.message contains the body text
+    let selector = Selector::parse("table").expect("Invalid CSS selector: table");
+    let body = element.select(&selector).next();
+
+    if let Some(table) = body {
+        table
+            .text()
+            .map(|piece| piece.trim())
+            .filter(|piece| !piece.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n")
+    } else {
+        String::new()
+    }
+}
+
 fn parse_message(table: ElementRef<'_>) -> Message {
     Message {
         sender: first_text(table, "td"),
         timestamp: first_text(table, "td[align=right]"),
         recipient: all_text(table, ".recipient div:not(.replyto)").join("; "),
-        content: String::new(),
+        content: body_text(table),
     }
 }
 
 fn main() {
-    let mut email = Thread {
-        subject: String::from("Fired"),
-        messages: vec![
-            Message {
-                sender: String::from("Corporate@gmail.com"),
-                timestamp: String::from("Friday eventing"),
-                recipient: String::from("Office.monkey@gmail.com"),
-                content: String::from(
-                    "We am sorry to say, but we have to let you go monkey, your performance is bad \n> 'FIRE THAT MONKEY' - CEO \n> 'On it, chief!' - HR",
-                ),
-            },
-            Message {
-                sender: String::from("Office.monkey@gmaail.com"),
-                timestamp: String::from("Monday morning"),
-                recipient: String::from("Corporate@gmail.com"),
-                content: String::from("OH OH AH AH\n- Sent from my iPhone"),
-            },
-        ],
-        attachments: vec![],
-    };
-
     let path = "samples/example.html";
 
-    match parse_file(path) {
-        Ok(thread) => {
-            println!("{:#?}", thread);
-        }
+    let mut thread = match parse_file(path) {
+        Ok(t) => t,
         Err(e) => {
             eprintln!("{e}");
+            return;
         }
-    }
+    };
 
-    clean_thread(&mut email, BOILERPLATE);
+    clean_thread(&mut thread, BOILERPLATE);
 
-    match thread_to_markdown(&email) {
+    match thread_to_markdown(&thread) {
         Ok(markdown) => {
             println!("{markdown}");
         }
         Err(error) => {
-            eprintln!("Could not convert thread: {error}");
+            eprintln!("{error}");
         }
     }
 }
