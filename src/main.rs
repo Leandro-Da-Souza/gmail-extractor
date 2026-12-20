@@ -10,7 +10,7 @@ const BOILERPLATE: &[&str] = &[
     "this email and any attachments are confidential",
     "please consider the environment before printing",
     "[quoted text hidden]",
-    "you are reciving this email because",
+    "you are receiving this email because",
     "unsubscribe",
     "sign in to github",
     "notification settings",
