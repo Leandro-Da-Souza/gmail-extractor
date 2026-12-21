@@ -1,6 +1,7 @@
 use scraper::{ElementRef, Html, Selector};
 use std::fmt;
 use std::fs::read_to_string;
+use std::process::ExitCode;
 
 const BOILERPLATE: &[&str] = &[
     "sent from my iphone",
@@ -255,14 +256,17 @@ fn parse_message(table: ElementRef<'_>) -> Message {
     }
 }
 
-fn main() {
-    let path = "samples/example.html";
+fn main() -> ExitCode {
+    let Some(path) = std::env::args().nth(1) else {
+        eprintln!("Usage: gmail_extract <file.html>");
+        return ExitCode::FAILURE;
+    };
 
-    let mut thread = match parse_file(path) {
+    let mut thread = match parse_file(&path) {
         Ok(t) => t,
         Err(e) => {
             eprintln!("{e}");
-            return;
+            return ExitCode::FAILURE;
         }
     };
 
@@ -274,6 +278,9 @@ fn main() {
         }
         Err(error) => {
             eprintln!("{error}");
+            return ExitCode::FAILURE;
         }
     }
+
+    ExitCode::SUCCESS
 }
